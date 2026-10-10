@@ -1,0 +1,6 @@
+1. Created 'dev' branch.
+2. Initialized commit.log.
+3. Added data pipeline with yfinance (installed requirements, created src/data.py, generated data/raw csv files).
+4. Added feature engineering script (src/features.py, generated data/processed/features.csv).
+5. Added dataset sequencing script (src/dataset.py).
+6. Added classical baseline models script (src/models_classical.py, generated LR, SVM, RF, MLP predictions).
