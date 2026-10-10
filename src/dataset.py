@@ -18,16 +18,20 @@ class StockSequenceDataset(Dataset):
 def create_sequences(df, window_size=20, is_test=False):
     df = df.dropna(subset=["target"])
     
-    if not is_test:
-        df = df[df["ret_1"].abs() >= 0.001]
-        
+    ret_next = df["ret_1"].shift(-1).values
+    
     features = df.drop(columns=["target", "split", "ticker"])
     target = df["target"].values
     
     X, y = [], []
-    for i in range(len(features) - window_size):
+    for i in range(len(features) - window_size + 1):
+        if not is_test:
+            nr = ret_next[i+window_size-1]
+            if not np.isnan(nr) and abs(nr) < 0.001:
+                continue
+                
         X.append(features.iloc[i:i+window_size].values)
-        y.append(target[i+window_size])
+        y.append(target[i+window_size-1])
         
     return np.array(X), np.array(y)
 
