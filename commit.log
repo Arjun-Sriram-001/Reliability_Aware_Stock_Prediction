@@ -10,3 +10,4 @@
 10. Merged Asvitha's dl-models (prep.py, attention.py, models_dl.py) and DL predictions into dev.
 11. Day 3: Added Reliability Module (Calibration, ensemble uncertainty, volatility context, meta-model) in src/reliability.py.
 12. Day 4: Added Evaluation (Backtest vs B&H in src/backtest.py) and Inference script (src/inference.py).
+13. Added check_reliability.py (row-order check, uncertainty recomputation, random-subset test).
