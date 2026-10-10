@@ -13,3 +13,4 @@
 13. Added check_reliability.py (row-order check, uncertainty recomputation, random-subset test).
 14. Added make_figures.py and report figures (prices/splits, class balance, feature correlation, model accuracy with 95% CI, attention).
 15. Added Streamlit app (app/app.py) using the reliability score and TRADE flag; evaluation tab with random-subset test.
+16. Fixed reliability.py: uncertainty merged on stock+date, scaled meta-model inputs, coverage-based tau (top 30%). Re-ran reliability and backtest.

@@ -3,6 +3,8 @@ import pandas as pd
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 import matplotlib.pyplot as plt
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 def build_reliability():
     models = ["LR", "SVM", "RF", "MLP", "lstm", "gru", "attn_gru"]
@@ -26,9 +28,13 @@ def build_reliability():
     main_pred["confidence"] = np.abs(main_pred["calibrated_p_up"] - 0.5) * 2
     
     # 2. Uncertainty
-    all_p_up = pd.DataFrame({m: preds[m]["p_up"] for m in models})
-    main_pred["uncertainty"] = all_p_up.std(axis=1)
-    
+    wide = None
+    for m in models:
+        d = preds[m][["stock", "date", "p_up"]].rename(columns={"p_up": m})
+        wide = d if wide is None else wide.merge(d, on=["stock", "date"], how="inner")
+    wide["uncertainty"] = wide[models].std(axis=1)
+    main_pred = main_pred.merge(wide[["stock", "date", "uncertainty"]], on=["stock", "date"], how="left")
+
     # 3. Context
     features = pd.read_csv("data/processed/features.csv", index_col=0, parse_dates=True)
     features["date"] = pd.to_datetime(features.index)
@@ -47,23 +53,16 @@ def build_reliability():
     X_val = train_val[features_meta]
     y_val = train_val["is_correct"]
     
-    meta_model = LogisticRegression(random_state=42)
+    meta_model = make_pipeline(StandardScaler(), LogisticRegression(random_state=42))
     meta_model.fit(X_val, y_val)
     
     train_val["reliability_score"] = meta_model.predict_proba(X_val)[:, 1]
     
-    # 5. Choose tau
-    best_tau = 0.5
-    best_acc = 0
-    for tau in np.arange(0.4, 0.8, 0.02):
-        traded = train_val[train_val["reliability_score"] >= tau]
-        if len(traded) > 20:
-            acc = traded["is_correct"].mean()
-            if acc > best_acc:
-                best_acc = acc
-                best_tau = tau
-                
-    print(f"Chosen tau on validation: {best_tau:.2f} (Val Acc: {best_acc:.3f})")
+    # 5. Choose tau: trade the top 30% of validation scores (a coverage rule, so it does not fit noise)
+    best_tau = float(train_val["reliability_score"].quantile(0.70))
+    traded = train_val[train_val["reliability_score"] >= best_tau]
+    best_acc = traded["is_correct"].mean()
+    print(f"Chosen tau on validation: {best_tau:.3f} (top 30% of scores; Val Acc: {best_acc:.3f}, in-sample)")
     
     # Apply to test
     X_test = test[features_meta].fillna(0)
