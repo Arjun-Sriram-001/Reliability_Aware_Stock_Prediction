@@ -11,3 +11,4 @@
 11. Day 3: Added Reliability Module (Calibration, ensemble uncertainty, volatility context, meta-model) in src/reliability.py.
 12. Day 4: Added Evaluation (Backtest vs B&H in src/backtest.py) and Inference script (src/inference.py).
 13. Added check_reliability.py (row-order check, uncertainty recomputation, random-subset test).
+14. Added make_figures.py and report figures (prices/splits, class balance, feature correlation, model accuracy with 95% CI, attention).
