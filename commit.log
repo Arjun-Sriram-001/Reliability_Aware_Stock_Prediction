@@ -1,0 +1,19 @@
+1. Created 'dev' branch.
+2. Initialized commit.log.
+3. Added data pipeline with yfinance (installed requirements, created src/data.py, generated data/raw csv files).
+4. Added feature engineering script (src/features.py, generated data/processed/features.csv).
+5. Added dataset sequencing script (src/dataset.py).
+6. Added classical baseline models script (src/models_classical.py, generated LR, SVM, RF, MLP predictions).
+7. Merged dev into dl-models (Arjun's data, features, dataset, baseline predictions).
+8. prep.py now imports add_features from src/features.py (output verified identical); added check_alignment.py.
+9. Re-ran GRU, LSTM, attention-GRU on dev data: test acc 48.4-49.4% vs always-UP 48.6%, AUC ~0.49-0.50; all 7 prediction files pass the label-alignment check.
+10. Merged Asvitha's dl-models (prep.py, attention.py, models_dl.py) and DL predictions into dev.
+11. Day 3: Added Reliability Module (Calibration, ensemble uncertainty, volatility context, meta-model) in src/reliability.py.
+12. Day 4: Added Evaluation (Backtest vs B&H in src/backtest.py) and Inference script (src/inference.py).
+13. Added check_reliability.py (row-order check, uncertainty recomputation, random-subset test).
+14. Added make_figures.py and report figures (prices/splits, class balance, feature correlation, model accuracy with 95% CI, attention).
+15. Added Streamlit app (app/app.py) using the reliability score and TRADE flag; evaluation tab with random-subset test.
+16. Fixed reliability.py: uncertainty merged on stock+date, scaled meta-model inputs, coverage-based tau (top 30%). Re-ran reliability and backtest.
+16. Fixed reliability.py: uncertainty merged on stock+date, scaled meta-model inputs, coverage-based tau (top 30%). Result: TRADE acc 48.0% vs 49.4% all days, random-subset p=0.85, coverage 28.4%; backtest model 0.67x vs B&H 0.86x.
+17. Tracked attention arrays (attn_alpha_test.npy, attn_beta_test.npy) so the app's attention charts work on a fresh clone.
+18. Added README section for the DL models and app.
