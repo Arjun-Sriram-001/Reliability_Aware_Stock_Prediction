@@ -15,3 +15,4 @@
 15. Added Streamlit app (app/app.py) using the reliability score and TRADE flag; evaluation tab with random-subset test.
 16. Fixed reliability.py: uncertainty merged on stock+date, scaled meta-model inputs, coverage-based tau (top 30%). Re-ran reliability and backtest.
 16. Fixed reliability.py: uncertainty merged on stock+date, scaled meta-model inputs, coverage-based tau (top 30%). Result: TRADE acc 48.0% vs 49.4% all days, random-subset p=0.85, coverage 28.4%; backtest model 0.67x vs B&H 0.86x.
+17. Tracked attention arrays (attn_alpha_test.npy, attn_beta_test.npy) so the app's attention charts work on a fresh clone.
