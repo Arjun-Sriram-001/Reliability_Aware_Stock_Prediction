@@ -234,10 +234,57 @@ def generate_answer_text(
     local_answer_text: str,
 ) -> str:
     """Generate final answer text combining local and web information."""
+    # For UNSUPPORTED with web results, build answer from web evidence
+    if routed.intent == IntentType.UNSUPPORTED and merged.facts:
+        lines = [
+            f"**Web Search Results for:** \"{routed.raw_question}\"",
+            "",
+        ]
+        
+        # Group facts by source for better organization
+        from collections import defaultdict
+        sources_map = defaultdict(list)
+        for fact in merged.facts:
+            sources_map[fact.source_name].append(fact)
+        
+        for source_name, facts in sources_map.items():
+            lines.append(f"**📰 {source_name}**")
+            for fact in facts[:3]:  # Top 3 per source
+                tier_badge = {1: "🟢", 2: "🔵", 3: "🟡", 4: "⚪"}.get(
+                    getattr(next((s for s in merged.sources if s.url == fact.source_url), None), "credibility_tier", 4),
+                    "⚪"
+                )
+                val_str = format_fact_value(fact.value, fact.unit)
+                lines.append(f"{tier_badge} **{fact.name}**: {val_str} ({fact.period})")
+                if fact.source_url:
+                    lines.append(f"   → [{fact.source_name}]({fact.source_url})")
+            lines.append("")
+        
+        # Add warnings
+        if merged.warnings:
+            lines.append("**⚠️ Notes:**")
+            for w in merged.warnings:
+                lines.append(f"- {w}")
+        
+        # Add source attribution
+        if merged.sources:
+            lines.append("")
+            lines.append("**📄 Sources:**")
+            for src in merged.sources[:10]:
+                tier_label = {1: "Official", 2: "Major News", 3: "RSS Feed", 4: "Search"}.get(src.credibility_tier, "Unknown")
+                tier_badge = {1: "🟢", 2: "🔵", 3: "🟡", 4: "⚪"}.get(src.credibility_tier, "⚪")
+                filed = f" ({src.filed_date.strftime('%Y-%m-%d')})" if src.filed_date else ""
+                lines.append(f"{tier_badge} [{src.name}]({src.url}) — {tier_label}{filed}")
+        
+        lines.append("")
+        lines.append("*Disclaimer: This information is from web search results. Verify independently before making decisions.*")
+        
+        return "\n".join(lines)
+
     lines = [local_answer_text]
 
     # Add web-sourced updates
-    web_facts = [f for f in merged.facts if f.source_name and ("news" in f.source_name.lower() or "rss" in f.source_name.lower() or "nse" in f.source_name.lower() or "yahoo" in f.source_name.lower() or "duckduckgo" in f.source_name.lower())]
+    web_facts = [f for f in merged.facts if f.source_name and ("news" in f.source_name.lower() or "rss" in f.source_name.lower() or "nse" in f.source_name.lower() or "yahoo" in f.source_name.lower() or "duckduckgo" in f.source_name.lower() or "brave" in f.source_name.lower())]
 
     if web_facts:
         lines.append("")
@@ -263,8 +310,9 @@ def generate_answer_text(
         lines.append("**📄 Sources:**")
         for src in merged.sources[:10]:
             tier_label = {1: "Official", 2: "Major News", 3: "RSS Feed", 4: "Search"}.get(src.credibility_tier, "Unknown")
+            tier_badge = {1: "🟢", 2: "🔵", 3: "🟡", 4: "⚪"}.get(src.credibility_tier, "⚪")
             filed = f" ({src.filed_date.strftime('%Y-%m-%d')})" if src.filed_date else ""
-            lines.append(f"- [{src.name}]({src.url}) — {tier_label}{filed}")
+            lines.append(f"{tier_badge} [{src.name}]({src.url}) — {tier_label}{filed}")
 
     return "\n".join(lines)
 
@@ -310,8 +358,15 @@ def answer_with_web(
     # Build web queries from routed question
     queries = build_web_queries(routed)
 
+    # For UNSUPPORTED intent, add the raw question as a query and use general search providers
+    if routed.intent == IntentType.UNSUPPORTED:
+        # Use general web search providers for unsupported questions
+        providers = ["brave_search", "duckduckgo", "rss", "newsapi"]
+    else:
+        providers = None  # Use default providers
+
     # Retrieve web evidence
-    web_evidence = retrieve_web_evidence(queries, routed.symbol or "")
+    web_evidence = retrieve_web_evidence(queries, routed.symbol or "", providers=providers)
 
     # Merge
     merged = merge_evidence(
