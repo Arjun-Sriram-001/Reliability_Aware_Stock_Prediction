@@ -264,7 +264,7 @@ lo, hi = float(final["reliability_score"].min()), float(final["reliability_score
 traded_scores = final.loc[final["TRADE"] == 1, "reliability_score"]
 tau0 = float(np.floor((traded_scores.min() if len(traded_scores) else final["reliability_score"].median()) * 1000) / 1000)
 tau = st.sidebar.slider("Reliability threshold (tau)", round(lo - 0.01, 3), round(hi + 0.01, 3),
-                        min(max(tau0, round(lo - 0.01, 3)), round(hi + 0.01, 3)), 0.001, format="%.3f")
+                        min(max(tau0, round(lo - 0.01, 3)), round(hi + 0.01, 3)), 0.001)
 
 # Chart window
 window = st.sidebar.slider("History window (days)", 30, 250, 90, 10)
@@ -273,10 +273,10 @@ st.sidebar.divider()
 
 # Position sizing parameters
 st.sidebar.subheader("Position Sizing")
-max_position = st.sidebar.slider("Max position per stock", 0.05, 0.50, 0.20, 0.01, format="%.0%")
-target_vol = st.sidebar.slider("Target annual volatility", 0.05, 0.30, 0.15, 0.01, format="%.0%")
-kelly_fraction = st.sidebar.slider("Kelly fraction", 0.0, 0.5, 0.25, 0.05, format="%.0%")
-cost_per_trade = st.sidebar.slider("Cost per trade (per side)", 0.0, 0.005, 0.001, 0.0005, format="%.4f")
+max_position = st.sidebar.slider("Max position per stock", 0.05, 0.50, 0.20, 0.01)
+target_vol = st.sidebar.slider("Target annual volatility", 0.05, 0.30, 0.15, 0.01)
+kelly_fraction = st.sidebar.slider("Kelly fraction", 0.0, 0.5, 0.25, 0.05)
+cost_per_trade = st.sidebar.slider("Cost per trade (per side)", 0.0, 0.005, 0.001, 0.0005)
 
 st.sidebar.divider()
 st.sidebar.caption(f"Default tau = threshold chosen by reliability module ({tau0:.3f}).")
