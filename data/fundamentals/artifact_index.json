@@ -20,7 +20,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.720112"
+    "saved_at": "2026-10-14T14:13:54.102146"
   },
   "RELIANCE.NS|2023|annual|consolidated": {
     "path": "normalized\\RELIANCE_NS_FY2023_annual_consolidated.parquet",
@@ -43,7 +43,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.727319"
+    "saved_at": "2026-10-14T14:13:54.113816"
   },
   "RELIANCE.NS|2024|annual|consolidated": {
     "path": "normalized\\RELIANCE_NS_FY2024_annual_consolidated.parquet",
@@ -66,7 +66,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.731970"
+    "saved_at": "2026-10-14T14:13:54.124762"
   },
   "TCS.NS|2022|annual|consolidated": {
     "path": "normalized\\TCS_NS_FY2022_annual_consolidated.parquet",
@@ -89,7 +89,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.757548"
+    "saved_at": "2026-10-14T14:13:54.151337"
   },
   "TCS.NS|2023|annual|consolidated": {
     "path": "normalized\\TCS_NS_FY2023_annual_consolidated.parquet",
@@ -112,7 +112,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.761431"
+    "saved_at": "2026-10-14T14:13:54.163677"
   },
   "TCS.NS|2024|annual|consolidated": {
     "path": "normalized\\TCS_NS_FY2024_annual_consolidated.parquet",
@@ -135,7 +135,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.764741"
+    "saved_at": "2026-10-14T14:13:54.174495"
   },
   "HDFCBANK.NS|2022|annual|consolidated": {
     "path": "normalized\\HDFCBANK_NS_FY2022_annual_consolidated.parquet",
@@ -166,7 +166,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.788917"
+    "saved_at": "2026-10-14T14:13:54.206413"
   },
   "HDFCBANK.NS|2023|annual|consolidated": {
     "path": "normalized\\HDFCBANK_NS_FY2023_annual_consolidated.parquet",
@@ -197,7 +197,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.793050"
+    "saved_at": "2026-10-14T14:13:54.216509"
   },
   "HDFCBANK.NS|2024|annual|consolidated": {
     "path": "normalized\\HDFCBANK_NS_FY2024_annual_consolidated.parquet",
@@ -228,7 +228,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.796777"
+    "saved_at": "2026-10-14T14:13:54.229523"
   },
   "ICICIBANK.NS|2022|annual|consolidated": {
     "path": "normalized\\ICICIBANK_NS_FY2022_annual_consolidated.parquet",
@@ -259,7 +259,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.811529"
+    "saved_at": "2026-10-14T14:13:54.265346"
   },
   "ICICIBANK.NS|2023|annual|consolidated": {
     "path": "normalized\\ICICIBANK_NS_FY2023_annual_consolidated.parquet",
@@ -290,7 +290,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.814896"
+    "saved_at": "2026-10-14T14:13:54.275678"
   },
   "ICICIBANK.NS|2024|annual|consolidated": {
     "path": "normalized\\ICICIBANK_NS_FY2024_annual_consolidated.parquet",
@@ -321,7 +321,7 @@
       "casa_ratio",
       "tier1_capital_ratio"
     ],
-    "saved_at": "2026-10-14T13:56:34.818862"
+    "saved_at": "2026-10-14T14:13:54.287762"
   },
   "INFY.NS|2022|annual|consolidated": {
     "path": "normalized\\INFY_NS_FY2022_annual_consolidated.parquet",
@@ -344,7 +344,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.837915"
+    "saved_at": "2026-10-14T14:13:54.325959"
   },
   "INFY.NS|2023|annual|consolidated": {
     "path": "normalized\\INFY_NS_FY2023_annual_consolidated.parquet",
@@ -367,7 +367,7 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.842288"
+    "saved_at": "2026-10-14T14:13:54.339372"
   },
   "INFY.NS|2024|annual|consolidated": {
     "path": "normalized\\INFY_NS_FY2024_annual_consolidated.parquet",
@@ -390,6 +390,6 @@
       "capital_expenditure",
       "free_cash_flow"
     ],
-    "saved_at": "2026-10-14T13:56:34.847383"
+    "saved_at": "2026-10-14T14:13:54.353882"
   }
 }

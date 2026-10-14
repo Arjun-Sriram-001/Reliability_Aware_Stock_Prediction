@@ -21,6 +21,28 @@ from src.assistant import (
     WebEvidence, retrieve_web_evidence, WebCache, get_cache
 )
 
+
+def format_metric_value(value, unit):
+    """Format metric value for display."""
+    if value is None:
+        return "N/A"
+    if unit == "%":
+        return f"{value:.2%}"
+    elif unit == "x":
+        return f"{value:.2f}x"
+    elif unit == "flag":
+        return "Improving" if value > 0.5 else "Declining"
+    elif unit == "crore":
+        if abs(value) >= 100:
+            return f"₹{value/100:.2f} lakh cr"
+        return f"₹{value:.2f} cr"
+    elif unit == "lakh":
+        return f"₹{value:.2f} lakh"
+    elif unit == "rupee":
+        return f"₹{value:,.0f}"
+    else:
+        return f"{value:,.2f} {unit}"
+
 st.set_page_config(page_title="Reliability-Aware Stock Prediction", layout="wide")
 
 PRED = ROOT / "data" / "predictions"
@@ -979,25 +1001,3 @@ with tab_qa:
         
         # Rerun to show new message
         st.rerun()
-
-
-def format_metric_value(value, unit):
-    """Format metric value for display."""
-    if value is None:
-        return "N/A"
-    if unit == "%":
-        return f"{value:.2%}"
-    elif unit == "x":
-        return f"{value:.2f}x"
-    elif unit == "flag":
-        return "Improving" if value > 0.5 else "Declining"
-    elif unit == "crore":
-        if abs(value) >= 100:
-            return f"₹{value/100:.2f} lakh cr"
-        return f"₹{value:.2f} cr"
-    elif unit == "lakh":
-        return f"₹{value:.2f} lakh"
-    elif unit == "rupee":
-        return f"₹{value:,.0f}"
-    else:
-        return f"{value:,.2f} {unit}"
