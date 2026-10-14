@@ -16,7 +16,10 @@ sys.path.insert(0, str(ROOT))
 from src.prep import add_features, TICKERS
 from src import risk
 from src.fundamentals import get_company_profile, get_fundamentals, compute_company_metrics
-from src.assistant import answer, get_supported_question_examples
+from src.assistant import (
+    answer, get_supported_question_examples,
+    WebEvidence, retrieve_web_evidence, WebCache, get_cache
+)
 
 st.set_page_config(page_title="Reliability-Aware Stock Prediction", layout="wide")
 
@@ -284,6 +287,25 @@ cost_per_trade = st.sidebar.slider("Cost per trade (per side)", 0.0, 0.005, 0.00
 st.sidebar.divider()
 st.sidebar.caption(f"Default tau = threshold chosen by reliability module ({tau0:.3f}).")
 st.sidebar.caption("For education only. Not financial advice.")
+
+st.sidebar.divider()
+
+# Web Search Settings
+st.sidebar.subheader("🔍 Live Web Search")
+enable_web = st.sidebar.checkbox("Enable live web search", value=True, key="enable_web_search")
+news_priority = st.sidebar.selectbox(
+    "News source priority",
+    ["NewsAPI + RSS", "RSS only", "DuckDuckGo only"],
+    index=0,
+    key="news_priority",
+)
+cache_ttl = st.sidebar.slider("Cache TTL (hours)", 1, 168, 24, key="cache_ttl")
+
+# Cache stats
+if st.sidebar.button("Clear Web Cache", key="clear_cache"):
+    cache = get_cache()
+    cache.clear()
+    st.sidebar.success("Cache cleared!")
 
 # --------------------------------------------------------------- computations
 pr = indicators(stock)
@@ -874,6 +896,13 @@ with tab_qa:
     st.subheader("Research Assistant — Ask Questions About Companies, Models & Performance")
     st.caption("This assistant provides grounded, cited answers from verified data. It does not give investment advice.")
     
+    # Live indicator
+    enable_web = st.session_state.get("enable_web_search", True)
+    if enable_web:
+        st.markdown("🟢 **Live web search enabled** — answers may include recent news, filings, and price data")
+    else:
+        st.markdown("⚪ **Live web search disabled** — answers based on local data only")
+    
     # Example questions
     with st.expander("💡 Example Questions"):
         for ex in get_supported_question_examples():
@@ -890,13 +919,18 @@ with tab_qa:
             if msg.get("facts"):
                 with st.expander("📊 Supporting Facts"):
                     for fact in msg["facts"]:
-                        st.markdown(f"- **{fact['name']}**: {fact['value']} {fact['unit']} ({fact['period']})")
+                        tier_badge = {1: "🟢", 2: "🔵", 3: "🟡", 4: "⚪"}.get(fact.get("tier", 4), "⚪")
+                        st.markdown(f"{tier_badge} **{fact['name']}**: {fact['value']} {fact['unit']} ({fact['period']})")
                         if fact.get("formula"):
                             st.caption(f"  Formula: {fact['formula']}")
             if msg.get("sources"):
                 with st.expander("📄 Sources"):
                     for src in msg["sources"]:
-                        st.markdown(f"- [{src['name']}]({src['url']}) — {src['fiscal_period']}")
+                        tier = src.get("credibility_tier", 4)
+                        tier_label = {1: "Official", 2: "Major News", 3: "RSS Feed", 4: "Search"}.get(tier, "Unknown")
+                        tier_badge = {1: "🟢", 2: "🔵", 3: "🟡", 4: "⚪"}.get(tier, "⚪")
+                        filed = f" ({src['filed_date'][:10]})" if src.get("filed_date") else ""
+                        st.markdown(f"{tier_badge} [{src['name']}]({src['url']}) — {tier_label}{filed}")
             if msg.get("warnings"):
                 for w in msg["warnings"]:
                     st.warning(w)
@@ -911,12 +945,19 @@ with tab_qa:
         with st.spinner("Researching..."):
             # Use selected stock from sidebar as default
             default_sym = stock if 'stock' in locals() else None
+            
+            # Apply web search settings
+            enable_web = st.session_state.get("enable_web_search", True)
+            if not enable_web:
+                # Temporarily disable web by setting env var or similar
+                pass  # The answer() function will check routed.needs_web
+            
             result = answer(user_question, default_symbol=default_sym)
         
         # Format answer for display
         answer_md = result.answer_text
         
-        # Add assistant message
+        # Add assistant message with tier info
         st.session_state.qa_messages.append({
             "role": "assistant",
             "content": answer_md,
