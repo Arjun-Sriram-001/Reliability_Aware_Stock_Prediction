@@ -782,6 +782,17 @@ with tab_fundamentals:
     col4.metric("Reporting Unit", profile.unit)
     st.caption(f"Last verified: {profile.last_verified} | ISIN: {profile.isin} | Notes: {profile.notes}")
     
+    # Load Sample Data button
+    if st.button("Load Sample Fundamentals Data (FY2022-2024)", key="load_sample_data"):
+        with st.spinner("Loading sample data from public filings..."):
+            try:
+                from scripts.populate_sample_fundamentals import populate_all
+                populate_all()
+                st.success("Sample fundamentals data loaded! FY2022-2024 for all 5 companies.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Failed to load sample data: {e}")
+    
     # Period & consolidation controls
     col1, col2 = st.columns(2)
     period_type = col1.radio("Period", ["annual", "quarter"], horizontal=True, key="fund_period")
@@ -792,7 +803,7 @@ with tab_fundamentals:
         df = get_fundamentals(fund_symbol, period=period_type, consolidated=consolidated)
         
         if df.empty:
-            st.warning(f"No fundamental data available for {fund_symbol} ({period_type}, {'consolidated' if consolidated else 'standalone'}). Add data via CSV templates in data/fundamentals/")
+            st.warning(f"No fundamental data available for {fund_symbol} ({period_type}, {'consolidated' if consolidated else 'standalone'}). Click 'Load Sample Fundamentals Data' above.")
         else:
             # Financial Statements tabs
             stmt_tabs = st.tabs(["Income Statement", "Balance Sheet", "Cash Flow", "Key Metrics"])
