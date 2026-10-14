@@ -1,7 +1,6 @@
 import os
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import StandardScaler
 
 def add_features(df):
     c = df["Close"]; f = pd.DataFrame(index=df.index)
