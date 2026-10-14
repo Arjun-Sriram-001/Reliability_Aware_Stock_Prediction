@@ -1,0 +1,53 @@
+[project]
+name = "reliability-aware-stock-prediction"
+version = "0.1.0"
+description = "Leakage-aware financial machine-learning research project"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "numpy>=2.0,<3",
+  "pandas>=2.2,<4",
+  "scikit-learn>=1.4,<2",
+  "PyYAML>=6.0,<7",
+  "pydantic>=2.6,<3",
+]
+
+[project.optional-dependencies]
+app = [
+  "streamlit>=1.35,<2",
+  "plotly>=5.22,<7",
+  "torch>=2.2,<3",
+  "yfinance>=0.2.40,<2",
+  "requests>=2.31,<3",
+  "beautifulsoup4>=4.12,<5",
+  "feedparser>=6.0,<7",
+  "shap>=0.45,<1",
+  "pyarrow>=15,<22",
+]
+training = ["torch>=2.2,<3", "yfinance>=0.2.40,<2"]
+serving = ["fastapi>=0.110,<1", "uvicorn[standard]>=0.29,<1", "pydantic-settings>=2.2,<3"]
+research = ["scipy>=1.12,<2", "arch>=7,<9", "pandera>=0.20,<1", "lightgbm>=4.3,<5", "mlflow>=2.12,<4"]
+
+[dependency-groups]
+dev = ["pytest>=8.0,<10", "ruff>=0.8,<1", "mypy>=1.10,<2", "httpx>=0.27,<1"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/splits.py", "src/targets.py", "src/conformal.py", "src/selective.py", "src/validation_metrics.py"]
+ignore_missing_imports = true
+warn_return_any = true

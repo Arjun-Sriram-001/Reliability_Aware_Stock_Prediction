@@ -1,0 +1,251 @@
+{
+  "backtest": {
+    "metadata": {
+      "cost_per_trade": 0.001,
+      "execution_open_prices_available": false,
+      "max_gross_exposure": 1.0,
+      "return_alignment": "next-session close-to-close"
+    },
+    "metrics": {
+      "bnh": {
+        "annual_return": -0.05261223705522078,
+        "annual_vol": 0.14560216016525543,
+        "avg_loss": -0.006801812018692289,
+        "avg_win": 0.006839879971826956,
+        "calmar": -0.18860342149948406,
+        "max_drawdown": -0.2789569597249576,
+        "profit_factor": 0.9505352442157835,
+        "sharpe": -0.2984654211965901,
+        "sortino": -0.41827572991360573,
+        "total_return": -0.13514824710513573,
+        "win_rate": 0.4844903988183161
+      },
+      "ew": {
+        "annual_return": -0.05388777238715914,
+        "annual_vol": 0.14925991517178178,
+        "avg_loss": -0.006992998340730823,
+        "avg_win": 0.007035519376617981,
+        "calmar": -0.18902229742647442,
+        "max_drawdown": -0.28508685547069024,
+        "profit_factor": 0.9509925335299274,
+        "sharpe": -0.2965676890743537,
+        "sortino": -0.41565161372271586,
+        "total_return": -0.13827289671191556,
+        "win_rate": 0.4844903988183161
+      },
+      "strategy": {
+        "alpha": -0.00046189865754311504,
+        "annual_return": -0.000799197583291722,
+        "annual_vol": 0.0013402945510321948,
+        "avg_loss": -5.720527177803444e-05,
+        "avg_win": 5.535618287246492e-05,
+        "beta": 0.0077483189460706295,
+        "calmar": -0.22316802531113336,
+        "correlation": 0.841734360054232,
+        "information_ratio": 0.01859992222441619,
+        "max_drawdown": -0.0035811473537820104,
+        "profit_factor": 0.8934510830653716,
+        "sharpe": -0.595853337601039,
+        "sortino": -0.8303634548651844,
+        "total_return": -0.0021456039605920463,
+        "win_rate": 0.48005908419497784
+      }
+    },
+    "parameters": {
+      "cost_per_trade": 0.001,
+      "cost_units": "fraction per one-way exposure change",
+      "kelly_fraction": 0.25,
+      "max_gross_exposure": 1.0,
+      "max_position": 0.2,
+      "target_vol": 0.15
+    }
+  },
+  "classification_t1": {
+    "LR": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.4746312684365781,
+        0.5011873156342184
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.4873156342182891,
+        "auc": 0.4867206572508277,
+        "brier": 0.2542652438672049,
+        "ece": 0.056836795701563504,
+        "log_loss": 0.7018009022615525
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "MLP": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.4831784660766962,
+        0.5132743362831858
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.4976401179941003,
+        "auc": 0.4965638133033097,
+        "brier": 0.3995168247303664,
+        "ece": 0.3571849607114149,
+        "log_loss": 1.752890881104108
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "RF": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.4613495575221238,
+        0.49351032448377585
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.4778761061946903,
+        "auc": 0.49128935032940574,
+        "brier": 0.25471318041508645,
+        "ece": 0.06933242920303458,
+        "log_loss": 0.7027567342388431
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "SVM": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.4640117994100295,
+        0.5008849557522124
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.4825958702064897,
+        "auc": 0.494609011838541,
+        "brier": 0.25151203929518495,
+        "ece": 0.04077558144574995,
+        "log_loss": 0.6961804705268434
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "attn_gru": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.4731563421828909,
+        0.5132817109144543
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.4935103244837758,
+        "auc": 0.49757091141159554,
+        "brier": 0.2523565155949439,
+        "ece": 0.03987490765486727,
+        "log_loss": 0.6979427253825984
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "gru": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.463716814159292,
+        0.505014749262537
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.48525073746312686,
+        "auc": 0.49646383504074376,
+        "brier": 0.2517116392197976,
+        "ece": 0.03979527504424784,
+        "log_loss": 0.6965830580216942
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    },
+    "lstm": {
+      "accuracy_95_ci_block_bootstrap_by_date": [
+        0.46342182890855466,
+        0.5032448377581121
+      ],
+      "always_up_accuracy": 0.4855457227138643,
+      "metrics": {
+        "accuracy": 0.48436578171091443,
+        "auc": 0.4921466552220005,
+        "brier": 0.2516018513252745,
+        "ece": 0.03917552307669619,
+        "log_loss": 0.696363244398668
+      },
+      "period": {
+        "end": "2026-09-30T00:00:00",
+        "start": "2024-01-01T00:00:00"
+      },
+      "rows": 3390,
+      "stocks": 5
+    }
+  },
+  "data": {
+    "limitations": [
+      "Five current NSE stocks only; survivorship bias is not removed.",
+      "Frozen historical model predictions; no live forward-test record.",
+      "Backtest return alignment uses next-session close-to-close returns, not executable next-open returns."
+    ],
+    "source_files": [
+      "data/predictions/*.csv",
+      "data/predictions/final_test_with_reliability.csv",
+      "data/processed/features.csv",
+      "config/backtest.yaml",
+      "config/reliability.yaml"
+    ],
+    "test_end": "2026-09-30T00:00:00",
+    "test_prediction_rows": 3390,
+    "test_start": "2024-01-01T00:00:00",
+    "tickers": [
+      "HDFCBANK.NS",
+      "ICICIBANK.NS",
+      "INFY.NS",
+      "RELIANCE.NS",
+      "TCS.NS"
+    ]
+  },
+  "project": "Reliability-Aware Stock Prediction",
+  "reliability_filter": {
+    "interpretation": "Exploratory row-wise random-subset comparison; it does not adjust for serial/cross-sectional dependence and is not a confirmatory significance test.",
+    "overall_accuracy": 0.4935103244837758,
+    "overall_accuracy_95_ci_block_bootstrap_by_date": [
+      0.4731563421828909,
+      0.5132817109144543
+    ],
+    "rowwise_random_subset_p_value": 0.851629674065187,
+    "selected_accuracy": 0.4797507788161994,
+    "selected_accuracy_95_ci_block_bootstrap_by_date": [
+      0.4553677839851024,
+      0.5294941030415891
+    ],
+    "selected_coverage": 0.28407079646017697,
+    "test_rows": 3390
+  },
+  "schema_version": 1,
+  "targets_t2_t3_t4": {
+    "reason": "The archive contains frozen one-day classification predictions only; these targets require retraining and separate out-of-sample forecasts.",
+    "status": "not_evaluated"
+  }
+}

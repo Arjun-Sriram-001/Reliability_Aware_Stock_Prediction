@@ -1,0 +1,8 @@
+cost_per_trade: 0.001
+cost_sweep: [0.0, 0.0005, 0.001, 0.002]
+max_position: 0.20
+max_gross_exposure: 1.0
+target_annual_volatility: 0.15
+kelly_fraction: 0.25
+execution_alignment: next_session_close_to_close
+random_seed: 42
