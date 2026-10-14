@@ -5,6 +5,9 @@ from sklearn.linear_model import LogisticRegression
 import matplotlib.pyplot as plt
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+from src.risk import compute_position_size
 
 def build_reliability():
     models = ["LR", "SVM", "RF", "MLP", "lstm", "gru", "attn_gru"]
@@ -68,7 +71,17 @@ def build_reliability():
     X_test = test[features_meta].fillna(0)
     test["reliability_score"] = meta_model.predict_proba(X_test)[:, 1]
     test["TRADE"] = (test["reliability_score"] >= best_tau).astype(int)
-    
+
+    test["position_size"] = test.apply(
+        lambda r: compute_position_size(
+            r["reliability_score"],
+            r["uncertainty"],
+            r["vol_20"],
+            r["calibrated_p_up"],
+        ),
+        axis=1,
+    )
+
     test.to_csv("data/predictions/final_test_with_reliability.csv", index=False)
     
     all_acc = test["is_correct"].mean()
