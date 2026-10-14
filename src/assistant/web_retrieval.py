@@ -418,6 +418,119 @@ class NSEFilingsProvider(BaseProvider):
             return []
 
 
+class BraveSearchProvider(BaseProvider):
+    """Brave Search API provider (free tier: 2000 requests/month).
+    
+    Get API key from: https://brave.com/search/api/
+    Free tier: 2000 requests/month, no credit card required.
+    """
+
+    def __init__(self, cache: WebCache = None, timeout: int = 10):
+        super().__init__(cache, timeout)
+        self.api_key = os.getenv("BRAVE_API_KEY")
+        self.base_url = "https://api.search.brave.com/res/v1/web/search"
+
+    @property
+    def provider_name(self) -> str:
+        return "brave_search"
+
+    @property
+    def default_tier(self) -> int:
+        return 3  # Search engine results
+
+    @property
+    def default_ttl_hours(self) -> float:
+        return 4.0
+
+    def _search_impl(self, query: str, symbol: str, max_results: int) -> List[WebEvidence]:
+        if not self.api_key:
+            return []
+
+        headers = {
+            "Accept": "application/json",
+            "X-Subscription-Token": self.api_key,
+        }
+        params = {
+            "q": query,
+            "count": min(max_results, 20),
+            "search_lang": "en",
+            "country": "in",  # Focus on India for financial queries
+            "safesearch": "moderate",
+            "text_decorations": False,
+        }
+
+        try:
+            resp = self.session.get(self.base_url, headers=headers, params=params, timeout=self.timeout)
+            resp.raise_for_status()
+            data = resp.json()
+
+            results = []
+            for item in data.get("web", {}).get("results", []):
+                if not item.get("title") or not item.get("url"):
+                    continue
+                
+                # Calculate credibility based on domain
+                domain = self._extract_domain(item["url"])
+                tier = self._get_domain_tier(domain)
+                
+                results.append(WebEvidence(
+                    title=item["title"],
+                    url=item["url"],
+                    snippet=item.get("description", "")[:500],
+                    source_name=f"Brave Search ({domain})",
+                    source_type="search",
+                    tier=tier,
+                    published_at=None,
+                    credibility_note=f"Brave Search result from {domain}",
+                ))
+            return results
+        except Exception as e:
+            return []
+
+    def _extract_domain(self, url: str) -> str:
+        """Extract domain from URL."""
+        try:
+            from urllib.parse import urlparse
+            return urlparse(url).netloc.replace("www.", "")
+        except Exception:
+            return "unknown"
+
+    def _get_domain_tier(self, domain: str) -> int:
+        """Assign credibility tier based on domain."""
+        # Tier 1: Official/authoritative
+        official_domains = {
+            "nseindia.com", "bseindia.com", "sebi.gov.in", "rbi.org.in",
+            "mca.gov.in", "incometaxindia.gov.in", "dipp.gov.in",
+            "reuters.com", "bloomberg.com", "ft.com", "wsj.com",
+            "economist.com", "financialexpress.com", "business-standard.com",
+            "livemint.com", "moneycontrol.com", "economictimes.indiatimes.com",
+            "thehindubusinessline.com", "businessworld.in", "fortuneindia.com",
+        }
+        # Tier 2: Major news/financial sites
+        major_domains = {
+            "yahoo.com", "finance.yahoo.com", "investing.com", "tradingview.com",
+            "marketwatch.com", "cnbc.com", "marketwatch.com", "thestreet.com",
+            "seekingalpha.com", "morningstar.com", "zacks.com", "tipranks.com",
+            "screener.in", "tickertape.in", "smallcase.com", "groww.in",
+            "zerodha.com", "upstox.com", "angelone.in", "icicidirect.com",
+            "hdfcsec.com", "kotaksecurities.com", "sharekhan.com", "motilaloswal.com",
+        }
+        # Tier 3: Wikipedia, educational, gov
+        trusted_domains = {
+            "wikipedia.org", "wikidata.org", "investopedia.com", "corporatefinanceinstitute.com",
+            "khanacademy.org", "mit.edu", "stanford.edu", "harvard.edu",
+            "gov.in", "nic.in", "india.gov.in", "pib.gov.in",
+        }
+
+        if domain in official_domains:
+            return 1
+        if domain in major_domains:
+            return 2
+        if domain in trusted_domains:
+            return 3
+        return 4  # Default: general web
+
+
 from datetime import timedelta
 
 
@@ -428,6 +541,7 @@ PROVIDERS = {
     "duckduckgo": DuckDuckGoProvider,
     "yfinance": YFinanceProvider,
     "nse_filings": NSEFilingsProvider,
+    "brave_search": BraveSearchProvider,
 }
 
 

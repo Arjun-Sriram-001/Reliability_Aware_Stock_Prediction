@@ -337,6 +337,18 @@ def answer_unsupported(routed: RoutedQuestion) -> AnswerContract:
     )
 
 
+def answer_general_web(routed: RoutedQuestion) -> AnswerContract:
+    """Answer general questions using web search."""
+    # This is a placeholder - the actual web search is done in answer_with_web
+    # This function just returns a minimal answer that will be enhanced with web evidence
+    return AnswerContract(
+        answer_text="",
+        intent=IntentType.UNSUPPORTED,
+        symbol=routed.symbol,
+        warnings=["Searching the web for relevant information..."],
+    )
+
+
 def get_supported_question_examples() -> List[str]:
     return [
         "What were HDFC Bank's total assets in FY2025?",
@@ -356,10 +368,10 @@ def answer_question(routed: RoutedQuestion) -> AnswerContract:
         IntentType.PREDICTION_EXPLANATION: answer_prediction_explanation,
         IntentType.PERFORMANCE: answer_performance,
         IntentType.DEFINITION: answer_definition,
-        IntentType.UNSUPPORTED: answer_unsupported,
+        IntentType.UNSUPPORTED: answer_general_web,
     }
 
-    handler = handlers.get(routed.intent, answer_unsupported)
+    handler = handlers.get(routed.intent, answer_general_web)
     local_answer = handler(routed)
 
     # Enhance with web evidence if needed

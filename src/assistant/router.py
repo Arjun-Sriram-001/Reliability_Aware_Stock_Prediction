@@ -246,6 +246,12 @@ def route_question(question: str, default_symbol: Optional[str] = None) -> Route
             needs_web = True
             web_query_hints.append("definition")
 
+    # UNSUPPORTED intent - always search the web for general answers
+    if intent == IntentType.UNSUPPORTED:
+        needs_web = True
+        # Use the original question as the search query
+        web_query_hints.append(question)
+
     # Build query hints from symbol and intent
     if symbol:
         sym_short = symbol.replace(".NS", "")

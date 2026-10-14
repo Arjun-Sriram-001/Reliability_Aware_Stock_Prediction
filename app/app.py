@@ -3,6 +3,7 @@ Run from the repo root:  streamlit run app/app.py
 Reads: data/raw/<ticker>.csv, data/predictions/final_test_with_reliability.csv (reliability module),
        data/predictions/<model>.csv and attn_alpha_test.npy / attn_beta_test.npy (optional)."""
 import sys
+import os
 from pathlib import Path
 from datetime import date
 import numpy as np
@@ -321,6 +322,18 @@ news_priority = st.sidebar.selectbox(
     index=0,
     key="news_priority",
 )
+
+# Brave Search API Key
+brave_key = st.sidebar.text_input(
+    "Brave Search API Key (optional)",
+    type="password",
+    value=os.getenv("BRAVE_API_KEY", ""),
+    key="brave_api_key",
+    help="Get free key at brave.com/search/api (2000 requests/month)"
+)
+if brave_key:
+    os.environ["BRAVE_API_KEY"] = brave_key
+
 cache_ttl = st.sidebar.slider("Cache TTL (hours)", 1, 168, 24, key="cache_ttl")
 
 # Cache stats
@@ -946,7 +959,7 @@ with tab_qa:
         st.session_state.qa_messages = []
     
     # Display chat history
-    for msg in st.session_state.qa_messages:
+    for i, msg in enumerate(st.session_state.qa_messages):
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
             if msg.get("facts"):
@@ -967,6 +980,41 @@ with tab_qa:
             if msg.get("warnings"):
                 for w in msg["warnings"]:
                     st.warning(w)
+            
+            # "Search the web" button for assistant messages
+            if msg["role"] == "assistant":
+                col1, col2 = st.columns([1, 6])
+                with col1:
+                    if st.button("🔍 Search Web", key=f"web_search_{i}", help="Search the web for more information on this question"):
+                        # Get the user question that led to this answer
+                        user_msg_idx = i - 1
+                        if user_msg_idx >= 0 and st.session_state.qa_messages[user_msg_idx]["role"] == "user":
+                            user_question = st.session_state.qa_messages[user_msg_idx]["content"]
+                            
+                            with st.spinner("Searching the web..."):
+                                default_sym = stock if 'stock' in locals() else None
+                                # Force web search by creating a routed question with needs_web=True
+                                from src.assistant.router import route_question, IntentType
+                                from src.assistant.answer import answer_general_web
+                                from src.assistant.synthesis import answer_with_web
+                                from src.assistant.contracts import AnswerContract
+                                
+                                routed = route_question(user_question, default_symbol=default_sym)
+                                routed.needs_web = True
+                                routed.web_query_hints = [user_question]
+                                
+                                local_answer = answer_general_web(routed)
+                                result = answer_with_web(routed, local_answer)
+                            
+                            # Replace this assistant message with the web-enhanced one
+                            st.session_state.qa_messages[i] = {
+                                "role": "assistant",
+                                "content": result.answer_text,
+                                "facts": [f.to_dict() for f in result.facts],
+                                "sources": [s.to_dict() for s in result.sources],
+                                "warnings": result.warnings,
+                            }
+                            st.rerun()
     
     # Chat input
     user_question = st.chat_input("Ask about financials, predictions, performance, or definitions...")
