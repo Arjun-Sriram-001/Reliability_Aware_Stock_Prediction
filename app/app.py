@@ -4,6 +4,7 @@ Reads: data/raw/<ticker>.csv, data/predictions/final_test_with_reliability.csv (
        data/predictions/<model>.csv and attn_alpha_test.npy / attn_beta_test.npy (optional)."""
 import sys
 from pathlib import Path
+from datetime import date
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -14,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src.prep import add_features, TICKERS
 from src import risk
+from src.fundamentals import get_company_profile, get_fundamentals, compute_company_metrics
+from src.assistant import answer, get_supported_question_examples
 
 st.set_page_config(page_title="Reliability-Aware Stock Prediction", layout="wide")
 
@@ -305,9 +308,9 @@ pos_params = {
 st.title("Reliability-Aware Stock Prediction")
 st.caption(f"{stock} | Attention-GRU | Direction → Confidence → Reliability → Position Size")
 
-# 4-tab structure
-tab_dashboard, tab_single, tab_pnl, tab_diagnostics = st.tabs([
-    "Dashboard", "Single Stock", "P&L Analysis", "Model Diagnostics"
+# 6-tab structure
+tab_dashboard, tab_single, tab_pnl, tab_diagnostics, tab_fundamentals, tab_qa = st.tabs([
+    "Dashboard", "Single Stock", "P&L Analysis", "Model Diagnostics", "Company Research", "Q&A Assistant"
 ])
 
 # ------------------------------------------------------------------- Tab 1: Portfolio Dashboard
@@ -739,3 +742,210 @@ with tab_diagnostics:
     
     st.caption("Reliability scores should be well-calibrated (similar distribution in val/test). "
                "If test shifts left, the meta-model is overfitting.")
+
+# ------------------------------------------------------------------- Tab 5: Company Research
+with tab_fundamentals:
+    render_disclaimer()
+    st.subheader("Company Fundamentals & Financial Analysis")
+    
+    # Company selector
+    fund_symbol = st.selectbox("Select Company", sorted(final["stock"].unique()), key="fund_symbol")
+    profile = get_company_profile(fund_symbol)
+    
+    # Profile card
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Company", profile.name)
+    col2.metric("Sector", profile.sector.title())
+    col3.metric("FY End", profile.fy_end)
+    col4.metric("Reporting Unit", profile.unit)
+    st.caption(f"Last verified: {profile.last_verified} | ISIN: {profile.isin} | Notes: {profile.notes}")
+    
+    # Period & consolidation controls
+    col1, col2 = st.columns(2)
+    period_type = col1.radio("Period", ["annual", "quarter"], horizontal=True, key="fund_period")
+    consolidated = col2.checkbox("Consolidated", value=True, key="fund_consol")
+    
+    # Load and display fundamentals
+    try:
+        df = get_fundamentals(fund_symbol, period=period_type, consolidated=consolidated)
+        
+        if df.empty:
+            st.warning(f"No fundamental data available for {fund_symbol} ({period_type}, {'consolidated' if consolidated else 'standalone'}). Add data via CSV templates in data/fundamentals/")
+        else:
+            # Financial Statements tabs
+            stmt_tabs = st.tabs(["Income Statement", "Balance Sheet", "Cash Flow", "Key Metrics"])
+            
+            # Income Statement
+            with stmt_tabs[0]:
+                st.markdown("### Income Statement")
+                is_metrics = ["revenue", "operating_profit", "profit_after_tax", "earnings_per_share"]
+                is_df = df[is_metrics].copy() if all(m in df.columns for m in is_metrics) else pd.DataFrame()
+                if not is_df.empty:
+                    is_display = is_df.T
+                    is_display.columns = [f"FY{int(c)}" for c in is_display.columns]
+                    st.dataframe(is_display.style.format("{:,.2f}"), use_container_width=True)
+                else:
+                    st.info("Income statement metrics not available in parsed data.")
+            
+            # Balance Sheet
+            with stmt_tabs[1]:
+                st.markdown("### Balance Sheet")
+                bs_metrics = ["total_assets", "total_liabilities", "shareholders_equity", "borrowings", "cash_and_equivalents"]
+                bs_df = df[bs_metrics].copy() if all(m in df.columns for m in bs_metrics) else pd.DataFrame()
+                if not bs_df.empty:
+                    bs_display = bs_df.T
+                    bs_display.columns = [f"FY{int(c)}" for c in bs_display.columns]
+                    st.dataframe(bs_display.style.format("{:,.2f}"), use_container_width=True)
+                else:
+                    st.info("Balance sheet metrics not available in parsed data.")
+            
+            # Cash Flow
+            with stmt_tabs[2]:
+                st.markdown("### Cash Flow Statement")
+                cf_metrics = ["operating_cash_flow", "capital_expenditure", "free_cash_flow"]
+                cf_df = df[cf_metrics].copy() if all(m in df.columns for m in cf_metrics) else pd.DataFrame()
+                if not cf_df.empty:
+                    cf_display = cf_df.T
+                    cf_display.columns = [f"FY{int(c)}" for c in cf_display.columns]
+                    st.dataframe(cf_display.style.format("{:,.2f}"), use_container_width=True)
+                else:
+                    st.info("Cash flow metrics not available in parsed data.")
+            
+            # Key Metrics
+            with stmt_tabs[3]:
+                st.markdown("### Key Financial Metrics")
+                metrics = compute_company_metrics(fund_symbol, period=period_type, consolidated=consolidated)
+                
+                # Separate bank vs non-bank metrics
+                if profile.is_bank:
+                    st.markdown("#### Banking-Specific Metrics")
+                    bank_metrics = ["net_interest_margin", "gross_npa_ratio", "net_npa_ratio", 
+                                   "capital_adequacy_ratio", "casa_ratio"]
+                    bank_data = []
+                    for m in bank_metrics:
+                        if m in metrics and metrics[m].value is not None:
+                            bank_data.append({
+                                "Metric": metrics[m].name,
+                                "Value": format_metric_value(metrics[m].value, metrics[m].unit),
+                                "Period": metrics[m].period,
+                                "Formula": metrics[m].formula,
+                            })
+                    if bank_data:
+                        st.dataframe(pd.DataFrame(bank_data), use_container_width=True, hide_index=True)
+                    else:
+                        st.info("Banking metrics not available in parsed data.")
+                    
+                    st.markdown("#### Standard Metrics (Not Applicable for Banks)")
+                    st.caption("Debt-to-Equity, Current Ratio, Interest Coverage are not meaningful for banks. See banking-specific metrics above.")
+                else:
+                    metric_rows = []
+                    for mname, mresult in metrics.items():
+                        if mresult.value is not None:
+                            metric_rows.append({
+                                "Metric": mresult.name,
+                                "Value": format_metric_value(mresult.value, mresult.unit),
+                                "Period": mresult.period,
+                                "Formula": mresult.formula,
+                            })
+                    if metric_rows:
+                        st.dataframe(pd.DataFrame(metric_rows), use_container_width=True, hide_index=True)
+                    else:
+                        st.info("No computed metrics available.")
+            
+            # Source attribution
+            st.markdown("---")
+            st.markdown("### Data Sources & Provenance")
+            latest_year = df.index[-1]
+            latest_row = df.loc[latest_year]
+            st.markdown(f"""
+            - **Latest Period**: FY{int(latest_year)} ({period_type})
+            - **Consolidation**: {'Consolidated' if consolidated else 'Standalone'}
+            - **Filed Date**: {latest_row.get('filed_at', 'N/A')}
+            - **Source**: {latest_row.get('source_url', 'Company filing')}
+            - **Quality**: {latest_row.get('quality_flag', 'unknown')}
+            """)
+            
+    except Exception as e:
+        st.error(f"Error loading fundamentals: {e}")
+
+# ------------------------------------------------------------------- Tab 6: Q&A Assistant
+with tab_qa:
+    render_disclaimer()
+    st.subheader("Research Assistant — Ask Questions About Companies, Models & Performance")
+    st.caption("This assistant provides grounded, cited answers from verified data. It does not give investment advice.")
+    
+    # Example questions
+    with st.expander("💡 Example Questions"):
+        for ex in get_supported_question_examples():
+            st.markdown(f"- {ex}")
+    
+    # Chat interface
+    if "qa_messages" not in st.session_state:
+        st.session_state.qa_messages = []
+    
+    # Display chat history
+    for msg in st.session_state.qa_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+            if msg.get("facts"):
+                with st.expander("📊 Supporting Facts"):
+                    for fact in msg["facts"]:
+                        st.markdown(f"- **{fact['name']}**: {fact['value']} {fact['unit']} ({fact['period']})")
+                        if fact.get("formula"):
+                            st.caption(f"  Formula: {fact['formula']}")
+            if msg.get("sources"):
+                with st.expander("📄 Sources"):
+                    for src in msg["sources"]:
+                        st.markdown(f"- [{src['name']}]({src['url']}) — {src['fiscal_period']}")
+            if msg.get("warnings"):
+                for w in msg["warnings"]:
+                    st.warning(w)
+    
+    # Chat input
+    user_question = st.chat_input("Ask about financials, predictions, performance, or definitions...")
+    if user_question:
+        # Add user message
+        st.session_state.qa_messages.append({"role": "user", "content": user_question})
+        
+        # Get answer
+        with st.spinner("Researching..."):
+            # Use selected stock from sidebar as default
+            default_sym = stock if 'stock' in locals() else None
+            result = answer(user_question, default_symbol=default_sym)
+        
+        # Format answer for display
+        answer_md = result.answer_text
+        
+        # Add assistant message
+        st.session_state.qa_messages.append({
+            "role": "assistant",
+            "content": answer_md,
+            "facts": [f.to_dict() for f in result.facts],
+            "sources": [s.to_dict() for s in result.sources],
+            "warnings": result.warnings,
+        })
+        
+        # Rerun to show new message
+        st.rerun()
+
+
+def format_metric_value(value, unit):
+    """Format metric value for display."""
+    if value is None:
+        return "N/A"
+    if unit == "%":
+        return f"{value:.2%}"
+    elif unit == "x":
+        return f"{value:.2f}x"
+    elif unit == "flag":
+        return "Improving" if value > 0.5 else "Declining"
+    elif unit == "crore":
+        if abs(value) >= 100:
+            return f"₹{value/100:.2f} lakh cr"
+        return f"₹{value:.2f} cr"
+    elif unit == "lakh":
+        return f"₹{value:.2f} lakh"
+    elif unit == "rupee":
+        return f"₹{value:,.0f}"
+    else:
+        return f"{value:,.2f} {unit}"
