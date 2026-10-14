@@ -8,86 +8,8 @@ from .router import RoutedQuestion, IntentType
 from src.fundamentals import get_company_profile, get_fundamentals, compute_company_metrics
 from src.explainability.explain import explain_prediction, ExplanationResult
 from src.fundamentals.schema import MetricResult
-
-
-@dataclass
-class Fact:
-    """A structured fact with provenance."""
-    name: str
-    value: Any
-    unit: str
-    period: str
-    source_name: str
-    source_url: str
-    fiscal_period: str
-    filed_date: Optional[date] = None
-    quality_flag: str = "verified"
-    formula: Optional[str] = None
-    inputs: List[dict] = field(default_factory=list)
-
-    def to_dict(self) -> dict:
-        return {
-            "name": self.name,
-            "value": self.value,
-            "unit": self.unit,
-            "period": self.period,
-            "source_name": self.source_name,
-            "source_url": self.source_url,
-            "fiscal_period": self.fiscal_period,
-            "filed_date": self.filed_date.isoformat() if self.filed_date else None,
-            "quality_flag": self.quality_flag,
-            "formula": self.formula,
-            "inputs": self.inputs,
-        }
-
-
-@dataclass
-class Source:
-    """A source reference."""
-    name: str
-    url: str
-    fiscal_period: str
-    filed_date: Optional[date] = None
-    doc_ref: Optional[str] = None
-
-    def to_dict(self) -> dict:
-        return {
-            "name": self.name,
-            "url": self.url,
-            "fiscal_period": self.fiscal_period,
-            "filed_date": self.filed_date.isoformat() if self.filed_date else None,
-            "doc_ref": self.doc_ref,
-        }
-
-
-@dataclass
-class AnswerContract:
-    """Structured answer for UI consumption."""
-    answer_text: str
-    facts: List[Fact] = field(default_factory=list)
-    sources: List[Source] = field(default_factory=list)
-    as_of: datetime = field(default_factory=datetime.now)
-    warnings: List[str] = field(default_factory=list)
-    intent: Optional[str] = None
-    symbol: Optional[str] = None
-    prediction_date: Optional[date] = None
-    model_name: Optional[str] = None
-
-    def to_dict(self) -> dict:
-        return {
-            "answer_text": self.answer_text,
-            "facts": [f.to_dict() for f in self.facts],
-            "sources": [s.to_dict() for s in self.sources],
-            "as_of": self.as_of.isoformat(),
-            "warnings": self.warnings,
-            "intent": self.intent,
-            "symbol": self.symbol,
-            "prediction_date": self.prediction_date.isoformat() if self.prediction_date else None,
-            "model_name": self.model_name,
-        }
-
-    def to_json(self) -> str:
-        return json.dumps(self.to_dict(), indent=2)
+from .contracts import AnswerContract, Fact, Source
+from .synthesis import answer_with_web
 
 
 def format_value(value: Any, unit: str, metric_name: str = "") -> str:
@@ -438,7 +360,10 @@ def answer_question(routed: RoutedQuestion) -> AnswerContract:
     }
 
     handler = handlers.get(routed.intent, answer_unsupported)
-    return handler(routed)
+    local_answer = handler(routed)
+
+    # Enhance with web evidence if needed
+    return answer_with_web(routed, local_answer)
 
 
 # Need pandas import

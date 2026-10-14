@@ -1,5 +1,5 @@
 """Question routing for grounded Q&A assistant."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Optional, List, Literal
 from enum import Enum
@@ -24,6 +24,8 @@ class RoutedQuestion:
     period: Optional[str]
     consolidated: bool
     raw_question: str
+    needs_web: bool = False
+    web_query_hints: List[str] = field(default_factory=list)
 
 
 # Keywords for intent classification
@@ -214,6 +216,45 @@ def route_question(question: str, default_symbol: Optional[str] = None) -> Route
     period = extract_period(question)
     consolidated = extract_consolidated(question)
 
+    # Determine if web search is needed
+    q_lower = question.lower()
+    needs_web = False
+    web_query_hints = []
+
+    # Company facts with "latest"/"recent"/"current" needs web
+    if intent == IntentType.COMPANY_FACTS:
+        if any(w in q_lower for w in ["latest", "recent", "today", "current", "now", "live", "updated"]):
+            needs_web = True
+            web_query_hints.extend(metrics or ["financial results", "quarterly results"])
+        elif metrics:
+            # Even without "latest", specific metric queries benefit from web
+            needs_web = True
+            web_query_hints.extend(metrics)
+
+    # Performance questions about recent periods
+    if intent == IntentType.PERFORMANCE:
+        if any(w in q_lower for w in ["recent", "latest", "this year", "2024", "2025"]):
+            needs_web = True
+            web_query_hints.append("stock performance")
+
+    # Definitions not in glossary
+    if intent == IntentType.DEFINITION:
+        # Check if term exists in glossary
+        from .glossary import GLOSSARY
+        term_found = any(term.lower() in q_lower for term in GLOSSARY.keys())
+        if not term_found:
+            needs_web = True
+            web_query_hints.append("definition")
+
+    # Build query hints from symbol and intent
+    if symbol:
+        sym_short = symbol.replace(".NS", "")
+        if needs_web and not web_query_hints:
+            web_query_hints.append(f"{sym_short} latest news")
+        elif not needs_web and intent == IntentType.COMPANY_FACTS:
+            # Still add hints for potential web enrichment
+            web_query_hints.append(f"{sym_short} financial results")
+
     return RoutedQuestion(
         intent=intent,
         symbol=symbol,
@@ -223,6 +264,8 @@ def route_question(question: str, default_symbol: Optional[str] = None) -> Route
         period=period,
         consolidated=consolidated,
         raw_question=question,
+        needs_web=needs_web,
+        web_query_hints=web_query_hints,
     )
 
 
