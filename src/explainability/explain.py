@@ -45,8 +45,14 @@ class ExplanationResult:
     shap_expected_value: float
 
 
-def load_background_data(model_type: str, n_samples: int = 100) -> np.ndarray:
-    """Load background data for SHAP from training set."""
+def load_background_data(model_type: str, n_samples: int = 100, flatten: bool = False) -> np.ndarray:
+    """Load background data for SHAP from training set.
+    
+    Args:
+        model_type: Model type (unused, kept for compatibility)
+        n_samples: Number of background samples
+        flatten: If True, flatten (n, T, F) to (n, T*F) for SHAP KernelExplainer
+    """
     data, cols, _ = build_all(T=20)
     X_train = data["train"]["X"]
 
@@ -55,6 +61,10 @@ def load_background_data(model_type: str, n_samples: int = 100) -> np.ndarray:
         X_bg = X_train[idx]
     else:
         X_bg = X_train
+
+    if flatten:
+        # Flatten (n, T, F) -> (n, T*F) for SHAP KernelExplainer
+        X_bg = X_bg.reshape(X_bg.shape[0], -1)
 
     return X_bg, cols
 
@@ -188,6 +198,36 @@ def explain_linear_model(
     )
 
 
+def _make_dl_forward(model, n_features, T=20):
+    """Create a forward function that handles SHAP's variable input shapes."""
+    def model_forward(x):
+        x = np.asarray(x)
+        # SHAP may pass: (n_samples, T*F), (n_samples, T, F), or flattened 1D
+        if x.ndim == 1:
+            # Single sample flattened: (T*F,) -> (1, T, F)
+            x = x.reshape(1, T, n_features)
+        elif x.ndim == 2:
+            # Could be (n_samples, T*F) or (n_samples, T) - check
+            n_samples = x.shape[0]
+            if x.shape[1] == T * n_features:
+                # Flattened time-series: (n, T*F) -> (n, T, F)
+                x = x.reshape(n_samples, T, n_features)
+            elif x.shape[1] == n_features:
+                # Already (n_samples, F) - treat as single time step, repeat for T
+                x = np.repeat(x[:, np.newaxis, :], T, axis=1)
+            else:
+                # Try to infer: assume (n_samples, T*F)
+                x = x.reshape(n_samples, T, n_features)
+        elif x.ndim == 3:
+            # Already correct: (n_samples, T, F)
+            pass
+        else:
+            raise ValueError(f"Unexpected input shape: {x.shape}")
+        
+        return predict_proba(model, x).flatten()
+    return model_forward
+
+
 def explain_dl_model(
     symbol: str,
     prediction_date: date,
@@ -199,6 +239,8 @@ def explain_dl_model(
     X_test = data["test"]["X"]
     test_dates = data["test"]["date"]
     test_stocks = data["test"]["stock"]
+    n_features = len(cols)
+    T = 20
 
     # Find the index for this symbol/date
     mask = (np.array(test_stocks) == symbol) & (np.array([d.date() for d in test_dates]) == prediction_date)
@@ -226,19 +268,21 @@ def explain_dl_model(
     else:
         raise ValueError(f"Unknown DL model: {model_name}")
 
-    # Get background data
-    X_bg, feature_names = load_background_data(model_name, n_samples=50)
+    # Get background data - FLATTEN for SHAP KernelExplainer (expects 2D)
+    X_bg, feature_names = load_background_data(model_name, n_samples=50, flatten=True)
+    
+    # Also flatten X_sample for SHAP (expects 2D: n_samples x n_features_flat)
+    X_sample_flat = X_sample.reshape(1, -1)  # (1, T*F)
+    X_bg_flat = X_bg[:20]  # Already flattened
+
+    # Create forward function that handles shape correctly
+    model_forward = _make_dl_forward(model, n_features, T)
 
     try:
-        # Try DeepExplainer for GRU/LSTM
         if model_name in ["gru", "lstm"]:
-            # Wrap model for SHAP
-            def model_forward(x):
-                return predict_proba(model, x)
-
-            # Use KernelExplainer (model-agnostic) as fallback
-            explainer = shap.KernelExplainer(model_forward, X_bg[:20])
-            shap_values = explainer.shap_values(X_sample, nsamples=100)
+            # Use KernelExplainer with proper forward function - pass FLATTENED data
+            explainer = shap.KernelExplainer(model_forward, X_bg_flat)
+            shap_values = explainer.shap_values(X_sample_flat, nsamples=100)
         else:
             # For AttnGRU, use attention weights as proxy
             p, alpha, beta = attn_explain(model, X_sample)
@@ -273,46 +317,53 @@ def explain_dl_model(
             )
 
     except Exception as e:
-        # Fallback: use model-agnostic KernelExplainer
-        def model_forward(x):
-            return predict_proba(model, x).flatten()
+        # Fallback: use model-agnostic KernelExplainer with smaller background
+        X_bg_fallback = X_bg[:10]  # Already flattened
+        X_sample_fallback = X_sample_flat  # Already flattened
+        explainer = shap.KernelExplainer(model_forward, X_bg_fallback)
+        shap_values = explainer.shap_values(X_sample_fallback, nsamples=50)
 
-        explainer = shap.KernelExplainer(model_forward, X_bg[:10])
-        shap_values = explainer.shap_values(X_sample, nsamples=50)
+    # Process SHAP values (common for both GRU/LSTM and fallback)
+    # shap_values shape from flattened input: (1, T*F) or similar
+    # Reshape to (T, F) for interpretation
+    if shap_values.ndim == 2:
+        # (1, T*F) -> reshape to (T, F)
+        shap_2d = shap_values.reshape(T, n_features)
+        mean_shap = np.abs(shap_2d).mean(axis=0)  # Average over time
+    elif shap_values.ndim == 1:
+        # (T*F,) -> reshape to (T, F)
+        shap_2d = shap_values.reshape(T, n_features)
+        mean_shap = np.abs(shap_2d).mean(axis=0)
+    else:
+        mean_shap = np.abs(shap_values).squeeze()
 
-        # shap_values shape: (1, T, F) or (1, F)
-        if shap_values.ndim == 3:
-            mean_shap = np.abs(shap_values).mean(axis=1).squeeze()  # Average over time
-        else:
-            mean_shap = np.abs(shap_values).squeeze()
+    top_idx = np.argsort(mean_shap)[-10:][::-1]
+    top_contributors = []
+    for idx in top_idx:
+        top_contributors.append(FeatureAttribution(
+            feature=feature_names[idx],
+            day=-1,
+            shap_value=float(mean_shap[idx]),
+            raw_value=float(X_sample[0, -1, idx]),  # Last day's value
+            feature_name=feature_names[idx],
+        ))
 
-        top_idx = np.argsort(mean_shap)[-10:][::-1]
-        top_contributors = []
-        for idx in top_idx:
-            top_contributors.append(FeatureAttribution(
-                feature=feature_names[idx],
-                day=-1,
-                shap_value=float(mean_shap[idx]),
-                raw_value=float(X_sample[0, -1, idx]),
-                feature_name=feature_names[idx],
-            ))
-
-        return ExplanationResult(
-            model_name=model_name,
-            model_version="1.0",
-            prediction_date=prediction_date,
-            background_sample=f"train_set_{len(X_bg)}_samples",
-            top_contributors=top_contributors,
-            method_name="SHAP KernelExplainer (fallback)",
-            caveats=[
-                "SHAP values describe model associations, not causal effects",
-                "KernelExplainer is approximate; results may vary",
-                "Background sample: training data (limited to 10 samples for speed)",
-                f"Explainer error: {str(e)}",
-            ],
-            base_prediction=0.0,
-            shap_expected_value=float(explainer.expected_value),
-        )
+    base_pred = predict_proba(model, X_sample)[0]
+    return ExplanationResult(
+        model_name=model_name,
+        model_version="1.0",
+        prediction_date=prediction_date,
+        background_sample=f"train_set_{len(X_bg)}_samples",
+        top_contributors=top_contributors,
+        method_name="SHAP KernelExplainer" if model_name in ["gru", "lstm"] else "SHAP KernelExplainer (fallback)",
+        caveats=[
+            "SHAP values describe model associations, not causal effects",
+            "KernelExplainer is approximate; results may vary",
+            "Background sample: training data (limited for speed)",
+        ],
+        base_prediction=float(base_pred),
+        shap_expected_value=float(explainer.expected_value),
+    )
 
 
 def explain_prediction(

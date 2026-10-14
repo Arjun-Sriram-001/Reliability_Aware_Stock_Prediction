@@ -13,6 +13,7 @@ from .registry import get_profile, is_bank, get_sector_rules
 @dataclass
 class MetricInputs:
     """Container for raw metric values needed for calculations."""
+    fiscal_year: Optional[int] = None
     revenue: Optional[float] = None
     operating_profit: Optional[float] = None
     profit_after_tax: Optional[float] = None
