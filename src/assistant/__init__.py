@@ -58,10 +58,11 @@ from .contracts import (
 def answer(
     question: str,
     default_symbol: str = None,
+    enable_web: bool = True,
 ) -> AnswerContract:
     """
     Main entry point for Q&A.
     Returns structured AnswerContract with answer_text, facts, sources, citations.
     """
     routed = route_question(question, default_symbol)
-    return answer_question(routed)
+    return answer_question(routed, enable_web=enable_web)

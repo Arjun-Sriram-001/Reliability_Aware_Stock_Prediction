@@ -1,0 +1,13 @@
+seed: 42
+lookback_window: 20
+forecast_horizons: [1, 5]
+walk_forward_folds: 5
+purge_horizon: 5
+embargo_sessions: 5
+refit_frequency_sessions: 63
+universe:
+  - RELIANCE.NS
+  - TCS.NS
+  - HDFCBANK.NS
+  - INFY.NS
+  - ICICIBANK.NS

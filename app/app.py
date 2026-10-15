@@ -16,11 +16,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src.prep import add_features, TICKERS
 from src import risk
+from src.settings import load_config
 from src.fundamentals import get_company_profile, get_fundamentals, compute_company_metrics
 from src.assistant import (
     answer, get_supported_question_examples,
     WebEvidence, retrieve_web_evidence, WebCache, get_cache
 )
+
+BACKTEST_CONFIG = load_config("backtest")
+RELIABILITY_CONFIG = load_config("reliability")
 
 
 def format_metric_value(value, unit):
@@ -74,35 +78,21 @@ COLORS = {
     "heatmap": "YlOrRd",
 }
 
-GREEN = COLORS["positive"]
-RED = COLORS["negative"]
+GREEN = COLORS["info"]
+RED = COLORS["warning"]
 BLUE = COLORS["info"]
 
 NEEDED = ["date", "stock", "p_up", "pred_label", "true_label", "calibrated_p_up", "uncertainty",
           "vol_20", "recent_acc", "reliability_score", "TRADE", "is_correct", "position_size"]
 
 HONEST_DISCLAIMER = """
-**⚠️ IMPORTANT LIMITATIONS — READ BEFORE USE**
+**Important limitations**
 
-1. **No Predictive Edge**: All 7 models achieve 47.8–49.8% test accuracy vs 48.6% 
-   always-UP baseline. This is statistically indistinguishable from random guessing.
+- The bundled direction models have shown no reliable predictive advantage in the available historical holdout. The reliability filter has not demonstrated a statistically dependable improvement; see `reports/results.json` for the regenerated metrics and uncertainty intervals.
+- This is one historical holdout, not purged nested walk-forward evidence or a live forward record. The included backtest uses next-session close-to-close returns, not executable next-open prices.
+- The dataset covers five current NSE stocks and is subject to survivorship bias. Position sizing is experimental and omits correlation controls, market impact, and a complete execution model.
 
-2. **Reliability Filter Not Validated**: The reliability filter (top 30% by score) 
-   shows p=0.85 vs random selection — it does NOT reliably identify better days.
-
-3. **Backtest is In-Sample**: The tau threshold was chosen on validation data; 
-   test performance reflects that single choice, not a robust strategy.
-
-4. **Transaction Costs**: 0.1% per side (0.2% round-trip) modeled; real costs 
-   include slippage, spread, impact — likely higher.
-
-5. **Survivorship Bias**: Only 5 large-cap NSE stocks; no delisted/failed companies.
-
-6. **No Risk Management**: No stop-losses, position limits beyond max_position, 
-   or correlation controls.
-
-**This tool is for RESEARCH AND EDUCATION ONLY. It does not constitute 
-financial advice. Past performance does not predict future results.**
+**Research and education only. Not financial advice. No buy/sell instruction is provided. Past performance does not predict future results.**
 """
 
 # ---------------------------------------------------------------- data loading
@@ -160,14 +150,14 @@ def model_table():
     return pd.DataFrame(rows)
 
 @st.cache_data
-def random_pvalue(correct, trade, draws=3000):
-    """Share of random subsets (same size as the TRADE set) that are at least as accurate as the TRADE days."""
-    k, n = int(trade.sum()), len(correct)
+def random_pvalue(correct, selected, draws=3000):
+    """Exploratory row-wise comparison to random subsets of the same size."""
+    k, n = int(selected.sum()), len(correct)
     if k == 0 or k == n:
         return None, None
     rng = np.random.default_rng(0)
     rand = np.array([correct[rng.choice(n, k, replace=False)].mean() for _ in range(draws)])
-    return float((rand >= correct[trade].mean()).mean()), (float(np.percentile(rand, 2.5)), float(np.percentile(rand, 97.5)))
+    return float((rand >= correct[selected].mean()).mean()), (float(np.percentile(rand, 2.5)), float(np.percentile(rand, 97.5)))
 
 @st.cache_data
 def load_features():
@@ -181,12 +171,23 @@ def load_backtest_results(
     cost_per_trade: float,
     max_position: float,
     target_vol: float,
+    kelly_fraction: float,
     use_position_size: bool = True,
 ):
     """Run detailed backtest and cache results."""
     test_res = load_final()
     if test_res is None:
         return None
+    if "split" in test_res.columns:
+        test_res = test_res[test_res["split"] == "test"].copy()
+    test_res["position_size"] = test_res.apply(
+        lambda r: risk.compute_position_size(
+            r["reliability_score"], r["uncertainty"], r["vol_20"], r["calibrated_p_up"],
+            max_position=max_position, target_vol=target_vol, kelly_fraction=kelly_fraction,
+            uncertainty_cap=RELIABILITY_CONFIG["uncertainty_cap"],
+        ),
+        axis=1,
+    )
     features = load_features()
     return risk.run_backtest_detailed(
         test_res=test_res,
@@ -194,35 +195,35 @@ def load_backtest_results(
         cost_per_trade=cost_per_trade,
         max_position=max_position,
         target_vol=target_vol,
+        max_gross_exposure=BACKTEST_CONFIG["max_gross_exposure"],
         use_position_size=use_position_size,
     )
 
 
 def render_disclaimer():
     """Render the honest disclaimer banner."""
-    st.markdown(
-        f"<div style='background:{COLORS['warning']}15; border:1px solid {COLORS['warning']}; "
-        f"border-radius:8px; padding:12px; margin-bottom:16px; font-size:13px; line-height:1.6;'>"
-        f"{HONEST_DISCLAIMER}</div>",
-        unsafe_allow_html=True
-    )
+    st.warning(HONEST_DISCLAIMER, icon="⚠️")
 
 
 def render_position_sizing_card(row, params):
-    """Render the position sizing card (replaces binary TRADE/DON'T TRADE banner)."""
+    """Render a hypothetical exposure-sizing breakdown."""
     rel = float(row["reliability_score"])
     unc = float(row["uncertainty"])
     vol_20 = float(row["vol_20"])
     pred_prob = float(row["calibrated_p_up"])
-    pos_size = float(row.get("position_size", 0.0))
     max_pos = params["max_position"]
     target_vol = params["target_vol"]
     kelly_frac = params["kelly_fraction"]
+    pos_size = risk.compute_position_size(
+        rel, unc, vol_20, pred_prob,
+        max_position=max_pos, target_vol=target_vol, kelly_fraction=kelly_frac,
+        uncertainty_cap=RELIABILITY_CONFIG["uncertainty_cap"],
+    )
     
     # Compute components for display
     base_size = rel * max_pos
     
-    uncertainty_cap = 0.20
+    uncertainty_cap = RELIABILITY_CONFIG["uncertainty_cap"]
     unc_penalty = min(1.0, unc / uncertainty_cap)
     base_after_unc = base_size * (1.0 - 0.5 * unc_penalty)
     
@@ -290,8 +291,7 @@ sel = st.sidebar.selectbox("Prediction date (test period)", dates, index=len(dat
 
 # Reliability threshold
 lo, hi = float(final["reliability_score"].min()), float(final["reliability_score"].max())
-traded_scores = final.loc[final["TRADE"] == 1, "reliability_score"]
-tau0 = float(np.floor((traded_scores.min() if len(traded_scores) else final["reliability_score"].median()) * 1000) / 1000)
+tau0 = 0.5
 tau = st.sidebar.slider("Reliability threshold (tau)", round(lo - 0.01, 3), round(hi + 0.01, 3),
                         min(max(tau0, round(lo - 0.01, 3)), round(hi + 0.01, 3)), 0.001)
 
@@ -302,20 +302,20 @@ st.sidebar.divider()
 
 # Position sizing parameters
 st.sidebar.subheader("Position Sizing")
-max_position = st.sidebar.slider("Max position per stock", 0.05, 0.50, 0.20, 0.01)
-target_vol = st.sidebar.slider("Target annual volatility", 0.05, 0.30, 0.15, 0.01)
-kelly_fraction = st.sidebar.slider("Kelly fraction", 0.0, 0.5, 0.25, 0.05)
-cost_per_trade = st.sidebar.slider("Cost per trade (per side)", 0.0, 0.005, 0.001, 0.0005)
+max_position = st.sidebar.slider("Max position per stock", 0.05, 0.50, float(BACKTEST_CONFIG["max_position"]), 0.01)
+target_vol = st.sidebar.slider("Target annual volatility", 0.05, 0.30, float(BACKTEST_CONFIG["target_annual_volatility"]), 0.01)
+kelly_fraction = st.sidebar.slider("Kelly fraction", 0.0, 0.5, float(BACKTEST_CONFIG["kelly_fraction"]), 0.05)
+cost_per_trade = st.sidebar.slider("Cost per 1.0 exposure turnover", 0.0, 0.005, float(BACKTEST_CONFIG["cost_per_trade"]), 0.0005)
 
 st.sidebar.divider()
-st.sidebar.caption(f"Default tau = threshold chosen by reliability module ({tau0:.3f}).")
+st.sidebar.caption(f"Default tau = {tau0:.3f} for visualization only; it does not set exposure or establish a validated cutoff.")
 st.sidebar.caption("For education only. Not financial advice.")
 
 st.sidebar.divider()
 
 # Web Search Settings
 st.sidebar.subheader("🔍 Live Web Search")
-enable_web = st.sidebar.checkbox("Enable live web search", value=True, key="enable_web_search")
+enable_web = st.sidebar.checkbox("Enable live web search", value=False, key="enable_web_search")
 news_priority = st.sidebar.selectbox(
     "News source priority",
     ["NewsAPI + RSS", "RSS only", "DuckDuckGo only"],
@@ -347,7 +347,7 @@ pr = indicators(stock)
 ts = pd.Timestamp(sel)
 row = sp[sp["date"] == ts].iloc[0]
 
-p_up = float(row["p_up"])
+p_up = float(row.get("calibrated_p_up", row["p_up"]))
 direction = "UP" if int(row["pred_label"]) == 1 else "DOWN"
 confidence = max(p_up, 1 - p_up)
 rel = float(row["reliability_score"])
@@ -363,7 +363,7 @@ pos_params = {
 }
 
 st.title("Reliability-Aware Stock Prediction")
-st.caption(f"{stock} | Attention-GRU | Direction → Confidence → Reliability → Position Size")
+st.caption(f"{stock} | Archived historical test artifact — not live data | Direction → Confidence → Reliability → Hypothetical Exposure")
 
 # 6-tab structure
 tab_dashboard, tab_single, tab_pnl, tab_diagnostics, tab_fundamentals, tab_qa = st.tabs([
@@ -373,10 +373,24 @@ tab_dashboard, tab_single, tab_pnl, tab_diagnostics, tab_fundamentals, tab_qa = 
 # ------------------------------------------------------------------- Tab 1: Portfolio Dashboard
 with tab_dashboard:
     render_disclaimer()
-    st.subheader("Portfolio Overview — All 5 Stocks")
+    st.subheader("Portfolio Overview — All Available Stocks")
     
     # Latest data for each stock
     latest = final.sort_values("date").groupby("stock").tail(1).reset_index(drop=True)
+    latest["position_size"] = latest.apply(
+        lambda r: risk.compute_position_size(
+            r["reliability_score"], r["uncertainty"], r["vol_20"], r["calibrated_p_up"],
+            max_position=max_position, target_vol=target_vol, kelly_fraction=kelly_fraction,
+            uncertainty_cap=RELIABILITY_CONFIG["uncertainty_cap"],
+        ),
+        axis=1,
+    )
+    optimized = risk.portfolio_optimizer(
+        dict(zip(latest["stock"], latest["position_size"])),
+        max_gross=BACKTEST_CONFIG["max_gross_exposure"],
+        max_single=max_position,
+    )
+    latest["position_size"] = latest["stock"].map(optimized)
     
     # Portfolio metrics row
     col1, col2, col3, col4 = st.columns(4)
@@ -387,14 +401,14 @@ with tab_dashboard:
     
     col1.metric("Total Exposure", f"{total_exposure:.1%}", help="Sum of position sizes across all stocks")
     col2.metric("Avg Reliability", f"{avg_reliability:.3f}", help="Mean reliability score across stocks")
-    col3.metric("Active Positions", f"{int(total_positions)} / 5", help="Stocks with non-zero position")
-    col4.metric("Avg Ann. Vol", f"{portfolio_vol:.1%}", help="Average 20-day realized volatility (annualized)")
+    col3.metric("Active Positions", f"{int(total_positions)} / {len(latest)}", help="Stocks with non-zero hypothetical exposure")
+    col4.metric("Avg Stock Ann. Vol", f"{portfolio_vol:.1%}", help="Mean per-stock 20-day realized volatility (annualized); not portfolio volatility")
     
     # Stock grid
     st.markdown("### Stock Cards")
-    cols = st.columns(5)
+    cols = st.columns(min(len(latest), 5))
     for idx, (_, row) in enumerate(latest.iterrows()):
-        with cols[idx]:
+        with cols[idx % len(cols)]:
             pos = row["position_size"]
             rel = row["reliability_score"]
             unc = row["uncertainty"]
@@ -462,7 +476,8 @@ with tab_dashboard:
     # Risk budget view
     st.markdown("### Risk Budget Allocation")
     risk_budget = latest[["stock", "position_size", "reliability_score"]].copy()
-    risk_budget["pct_of_exposure"] = risk_budget["position_size"] / risk_budget["position_size"].sum() * 100
+    total_risk_budget = risk_budget["position_size"].sum()
+    risk_budget["pct_of_exposure"] = risk_budget["position_size"] / total_risk_budget * 100 if total_risk_budget > 0 else 0.0
     risk_budget = risk_budget.sort_values("position_size", ascending=False)
     
     fig_rb = go.Figure(go.Bar(
@@ -486,6 +501,7 @@ with tab_dashboard:
 
 # ------------------------------------------------------------------- Tab 2: Single Stock Detail
 with tab_single:
+    render_disclaimer()
     left, right = st.columns([3, 1.3])
     h = pr.loc[:ts].tail(window)
     with left:
@@ -511,7 +527,7 @@ with tab_single:
         st.plotly_chart(fig)
 
     with right:
-        st.subheader("Prediction for next trading day")
+        st.subheader("Historical test prediction for the next session")
         c1, c2 = st.columns(2)
         c1.metric("Direction", direction); c2.metric("Confidence", f"{confidence * 100:.1f}%")
         
@@ -522,7 +538,7 @@ with tab_single:
         gl, gh = lo - 0.02, hi + 0.02
         gauge = go.Figure(go.Indicator(mode="gauge+number", value=rel, number=dict(valueformat=".3f"), title=dict(text="Reliability score"),
             gauge=dict(axis=dict(range=[gl, gh]), bar=dict(color=COLORS["info"]),
-                       steps=[dict(range=[gl, max(min(tau, gh), gl)], color="#FECACA"), dict(range=[max(min(tau, gh), gl), gh], color="#BBF7D0")],
+                       steps=[dict(range=[gl, max(min(tau, gh), gl)], color="#E5E7EB"), dict(range=[max(min(tau, gh), gl), gh], color="#DBEAFE")],
                        threshold=dict(line=dict(color="black", width=3), value=tau))))
         gauge.update_layout(height=230, margin=dict(l=20, r=20, t=40, b=10))
         st.plotly_chart(gauge)
@@ -536,7 +552,7 @@ with tab_single:
                     f"({'calm' if vol_pct < 0.4 else 'turbulent' if vol_pct > 0.7 else 'normal'}).\n"
                     f"- Recent accuracy (20-day): **{row['recent_acc'] * 100:.0f}%**.\n"
                     f"- Reliability score **{rel:.3f}** vs threshold **{tau:.3f}**.")
-        st.caption(f"Next day actual: **{actual}** ({'correct' if actual == direction else 'wrong'}).")
+        st.caption(f"Observed next-session label: **{actual}** ({'correct' if actual == direction else 'wrong'}).")
 
     alpha, beta = load_attention()
     st.subheader("What the attention model looked at")
@@ -567,6 +583,7 @@ with tab_pnl:
         cost_per_trade=cost_per_trade,
         max_position=max_position,
         target_vol=target_vol,
+        kelly_fraction=kelly_fraction,
         use_position_size=True,
     )
     
@@ -604,11 +621,15 @@ with tab_pnl:
         
         rows = []
         for label, key, fmt in metric_names:
+            formatted = {
+                strategy: fmt.format(metrics[strategy][key]) if metrics[strategy].get(key) is not None else "N/A"
+                for strategy in ("strategy", "bnh", "ew")
+            }
             rows.append({
                 "Metric": label,
-                "Strategy": fmt.format(metrics["strategy"].get(key, 0)),
-                "Buy & Hold": fmt.format(metrics["bnh"].get(key, 0)),
-                "Equal Weight": fmt.format(metrics["ew"].get(key, 0)),
+                "Strategy": formatted["strategy"],
+                "Buy & Hold": formatted["bnh"],
+                "Equal Weight": formatted["ew"],
             })
         st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
         
@@ -633,7 +654,7 @@ with tab_pnl:
                 "Sharpe": f"{m.get('sharpe', 0):.2f}",
                 "Max DD": f"{m.get('max_drawdown', 0):.1%}",
                 "Win Rate": f"{m.get('win_rate', 0):.1%}",
-                "Total Trades": data["total_trades"],
+                "Position Changes": data["total_trades"],
                 "Avg Position": f"{data['avg_position']:.1%}",
                 "Max Position": f"{data['max_position']:.1%}",
             })
@@ -943,7 +964,7 @@ with tab_qa:
     st.caption("This assistant provides grounded, cited answers from verified data. It does not give investment advice.")
     
     # Live indicator
-    enable_web = st.session_state.get("enable_web_search", True)
+    enable_web = st.session_state.get("enable_web_search", False)
     if enable_web:
         st.markdown("🟢 **Live web search enabled** — answers may include recent news, filings, and price data")
     else:
@@ -982,7 +1003,7 @@ with tab_qa:
                     st.warning(w)
             
             # "Search the web" button for assistant messages
-            if msg["role"] == "assistant":
+            if msg["role"] == "assistant" and enable_web:
                 col1, col2 = st.columns([1, 6])
                 with col1:
                     if st.button("🔍 Search Web", key=f"web_search_{i}", help="Search the web for more information on this question"):
@@ -1028,12 +1049,9 @@ with tab_qa:
             default_sym = stock if 'stock' in locals() else None
             
             # Apply web search settings
-            enable_web = st.session_state.get("enable_web_search", True)
-            if not enable_web:
-                # Temporarily disable web by setting env var or similar
-                pass  # The answer() function will check routed.needs_web
-            
-            result = answer(user_question, default_symbol=default_sym)
+            enable_web = st.session_state.get("enable_web_search", False)
+
+            result = answer(user_question, default_symbol=default_sym, enable_web=enable_web)
         
         # Format answer for display
         answer_md = result.answer_text

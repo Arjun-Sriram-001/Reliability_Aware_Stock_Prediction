@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "bytes": 264847,
+      "path": "data/raw/HDFCBANK.NS.csv",
+      "sha256": "d60aa813153513e55835149a0b0aa15e061c9a0ce9934dce9fa92eeb45f5eb93"
+    },
+    {
+      "bytes": 268590,
+      "path": "data/raw/ICICIBANK.NS.csv",
+      "sha256": "d84ee6e95fd0dc008c7e51dd89381253a49dde958e97970e2af68297fee48197"
+    },
+    {
+      "bytes": 266729,
+      "path": "data/raw/INFY.NS.csv",
+      "sha256": "0ca15a8eba1d7494ede0205621f0cbec941b3fe3a0a23300290f187bfa24db24"
+    },
+    {
+      "bytes": 268770,
+      "path": "data/raw/RELIANCE.NS.csv",
+      "sha256": "392e6685d4e773970fc460c8bde297ce2895c1093b27b8d600b16652f5f4404c"
+    },
+    {
+      "bytes": 264957,
+      "path": "data/raw/TCS.NS.csv",
+      "sha256": "bd510d818f69870a4eb5e78134ddc67e9d64d64eb36a39797f2517dd60abc1c8"
+    }
+  ],
+  "manifest_created_at_utc": "2026-10-14T13:59:25.348577+00:00",
+  "pulled_at_utc": null,
+  "source": "yfinance (source identified by the original project documentation)"
+}

@@ -1,5 +1,5 @@
 """Project glossary - definitions for Q&A assistant."""
-from typing import Dict, Any
+from typing import Any, Dict, Optional
 
 GLOSSARY: Dict[str, Dict[str, Any]] = {
     "reliability score": {

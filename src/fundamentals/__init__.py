@@ -1,4 +1,7 @@
 """Fundamentals package - company financial data layer."""
+from datetime import date
+from typing import Optional
+
 from .registry import (
     COMPANY_REGISTRY,
     CompanyProfile,
@@ -101,8 +104,3 @@ def compute_company_metrics(
 
     df = get_fundamentals_dataframe(symbol, pt, consol)
     return compute_metrics_from_dataframe(symbol, df, pt.value, consol.value)
-
-
-# Need to import Optional and date for type hints
-from datetime import date
-from typing import Optional

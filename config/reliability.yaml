@@ -1,0 +1,6 @@
+target_coverage: 0.90
+conformal_alpha: 0.10
+aci_gamma: 0.01
+uncertainty_cap: 0.20
+recent_accuracy_window: 20
+random_seed: 42

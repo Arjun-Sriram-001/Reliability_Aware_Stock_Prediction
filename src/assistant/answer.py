@@ -361,7 +361,7 @@ def get_supported_question_examples() -> List[str]:
     ]
 
 
-def answer_question(routed: RoutedQuestion) -> AnswerContract:
+def answer_question(routed: RoutedQuestion, enable_web: bool = True) -> AnswerContract:
     """Main entry point - route to appropriate handler."""
     handlers = {
         IntentType.COMPANY_FACTS: answer_company_facts,
@@ -374,7 +374,10 @@ def answer_question(routed: RoutedQuestion) -> AnswerContract:
     handler = handlers.get(routed.intent, answer_general_web)
     local_answer = handler(routed)
 
-    # Enhance with web evidence if needed
+    if not enable_web:
+        return local_answer
+
+    # Enhance with web evidence only when the caller explicitly enables it.
     return answer_with_web(routed, local_answer)
 
 
