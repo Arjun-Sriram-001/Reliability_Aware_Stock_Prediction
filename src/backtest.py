@@ -1,48 +1,58 @@
-import pandas as pd
-import numpy as np
+"""Backtest command-line entry point using the shared risk implementation."""
+from __future__ import annotations
 
-def run_backtest():
+import pandas as pd
+
+from src.risk import compute_position_size, run_backtest_detailed
+from src.settings import load_config
+
+
+def run_backtest(
+    cost_per_trade: float | None = None,
+    max_position: float | None = None,
+    target_vol: float | None = None,
+    use_position_size: bool = True,
+):
+    """Run the bundled frozen test predictions and print a concise summary."""
+    backtest_config = load_config("backtest")
+    reliability_config = load_config("reliability")
+    cost_per_trade = backtest_config["cost_per_trade"] if cost_per_trade is None else cost_per_trade
+    max_position = backtest_config["max_position"] if max_position is None else max_position
+    target_vol = backtest_config["target_annual_volatility"] if target_vol is None else target_vol
     test_res = pd.read_csv("data/predictions/final_test_with_reliability.csv", parse_dates=["date"])
-    
-    # Load features for returns
+    if "split" in test_res.columns:
+        test_res = test_res.loc[test_res["split"].eq("test")].copy()
+    test_res["position_size"] = test_res.apply(
+        lambda row: compute_position_size(
+            row["reliability_score"], row["uncertainty"], row["vol_20"], row["calibrated_p_up"],
+            max_position=max_position, target_vol=target_vol,
+            kelly_fraction=backtest_config["kelly_fraction"],
+            uncertainty_cap=reliability_config["uncertainty_cap"],
+        ),
+        axis=1,
+    )
     features = pd.read_csv("data/processed/features.csv", index_col=0, parse_dates=True)
     features["date"] = pd.to_datetime(features.index)
-    
-    # Next day return is the ret_1 of the next row (since ret_1 at t+1 = (Close(t+1)-Close(t))/Close(t))
-    # Let's shift ret_1 by -1 to align with today's decision
-    features["next_ret"] = features.groupby("ticker")["ret_1"].shift(-1).fillna(0)
-    
-    merged = test_res.merge(features[["date", "ticker", "next_ret"]], left_on=["date", "stock"], right_on=["date", "ticker"], how="inner")
-    
-    cost_per_trade = 0.001 # 0.1%
-    
-    # Buy and hold strategy: return is simply next_ret for all valid days
-    merged["bnh_ret"] = merged["next_ret"]
-    
-    # Trading strategy: if TRADE==1 and pred_label==1, we buy today's close, sell tomorrow's close
-    # We pay cost to buy and cost to sell = 2 * cost_per_trade
-    # If we predict 0, we do nothing (0 return)
-    # If TRADE == 0, we do nothing
-    
-    # Optimization: if we held yesterday, we don't pay buy cost again, but let's stick to a simpler independent trade logic
-    # independent daily trades:
-    merged["trade_ret"] = np.where(
-        (merged["TRADE"] == 1) & (merged["pred_label"] == 1),
-        merged["next_ret"] - (2 * cost_per_trade),
-        0
+    result = run_backtest_detailed(
+        test_res=test_res,
+        features=features,
+        cost_per_trade=cost_per_trade,
+        max_position=max_position,
+        target_vol=target_vol,
+        max_gross_exposure=backtest_config["max_gross_exposure"],
+        use_position_size=use_position_size,
     )
-    
-    # Cumulative returns per stock
-    for stock in merged["stock"].unique():
-        sdf = merged[merged["stock"] == stock].sort_values("date")
-        bnh_cum = (1 + sdf["bnh_ret"]).cumprod().iloc[-1]
-        trade_cum = (1 + sdf["trade_ret"]).cumprod().iloc[-1]
-        print(f"{stock}: B&H = {bnh_cum:.2f}x | Model = {trade_cum:.2f}x")
-        
-    # Overall average return
-    bnh_total = (1 + merged.groupby("date")["bnh_ret"].mean()).cumprod().iloc[-1]
-    trade_total = (1 + merged.groupby("date")["trade_ret"].mean()).cumprod().iloc[-1]
-    print(f"\nOverall Portfolio: B&H = {bnh_total:.2f}x | Model = {trade_total:.2f}x")
+    for stock, data in result["per_stock"].items():
+        metrics = data["metrics"]
+        print(f"{stock}: model total return = {metrics.get('total_return', 0.0):.2%}")
+    metrics = result["risk_metrics"]
+    print("\nPortfolio metrics")
+    for strategy in ("strategy", "bnh", "ew"):
+        m = metrics[strategy]
+        print(f"{strategy}: total return {m['total_return']:.2%}, Sharpe {m['sharpe']:.3f}, max drawdown {m['max_drawdown']:.2%}")
+    print(f"Return alignment: {result['metadata']['return_alignment']} (not an open-to-close simulation)")
+    return result
+
 
 if __name__ == "__main__":
     run_backtest()
