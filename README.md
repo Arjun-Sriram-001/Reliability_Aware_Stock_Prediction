@@ -66,3 +66,6 @@ The training and data-download paths were not run as part of the offline validat
 ## Licensing and authorship
 
 The original archive did not include a license or Git history. Preserve the original ZIP as the authoritative unmodified source and establish licensing/authorship terms before public redistribution.
+
+## About
+A reliability-aware stock prediction system that estimates how trustworthy each forecast is, not just the predicted price.
