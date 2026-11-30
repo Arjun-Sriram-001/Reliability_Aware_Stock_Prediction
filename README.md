@@ -69,3 +69,6 @@ The original archive did not include a license or Git history. Preserve the orig
 
 ## About
 A reliability-aware stock prediction system that estimates how trustworthy each forecast is, not just the predicted price.
+
+ARJUN
+ASVITHA
